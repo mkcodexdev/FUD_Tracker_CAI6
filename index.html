@@ -7,8 +7,8 @@
 <title>FUD Tracker — CAI6</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <style>
-:root{--bg:#0f1419;--s1:#1a222d;--s2:#212c39;--brd:#2f3b4a;--txt:#e7ecef;--mut:#93a1ae;--link:#4aa3df;--sel:rgba(74,163,223,.16);--err:#ff6b6b;--warn:#ff9900;--ok:#2fbf9b;--hov:rgba(255,255,255,.04);--hd:#232f3e;}
-[data-theme="light"]{--bg:#f2f3f3;--s1:#fff;--s2:#f7f8f8;--brd:#d5d9d9;--txt:#0f1111;--mut:#565959;--link:#007185;--sel:rgba(0,113,133,.1);--err:#cc0c39;--warn:#c45500;--ok:#067d62;--hov:rgba(0,0,0,.03);}
+:root{--bg:#0f1419;--s1:#1a222d;--s2:#212c39;--brd:#2f3b4a;--txt:#e7ecef;--mut:#93a1ae;--link:#2fa8ff;--sel:rgba(47,168,255,.18);--err:#ff4d4d;--warn:#ff9900;--ok:#19d19a;--hov:rgba(255,255,255,.04);--hd:#232f3e;}
+[data-theme="light"]{--bg:#f2f3f3;--s1:#fff;--s2:#f7f8f8;--brd:#d5d9d9;--txt:#0f1111;--mut:#565959;--link:#007f9e;--sel:rgba(0,127,158,.1);--err:#d9002b;--warn:#e05a00;--ok:#008a5e;--hov:rgba(0,0,0,.03);}
 *{box-sizing:border-box;margin:0;padding:0;}
 html,body{height:100%;}
 body{background:var(--bg);color:var(--txt);font:13px/1.4 "Amazon Ember","Segoe UI",Roboto,Arial,sans-serif;}
@@ -63,7 +63,7 @@ svg{display:block;flex-shrink:0;}
 .seg button:last-child{border-right:none;}
 .seg button:hover{color:var(--txt);}
 .seg button.on{background:var(--sel);color:var(--link);}
-.seg button.miss{color:var(--err);}.seg button.miss.on{background:rgba(204,12,57,.12);}
+.seg button.miss{color:var(--err);}.seg button.miss.on{background:rgba(217,0,43,.12);}
 .cnt{margin-left:auto;color:var(--mut);font-size:12px;}
 
 .card{flex:1;min-height:0;display:flex;flex-direction:column;margin:0 16px 16px;background:var(--s1);border:1px solid var(--brd);border-radius:8px;overflow:hidden;}
@@ -145,7 +145,7 @@ document.querySelectorAll('[data-ic]').forEach(e=>e.innerHTML=ic(IC[e.dataset.ic
 const $=id=>document.getElementById(id),M=new WeakMap();
 const SKIP=['orderId','nyp','outermostContainerId'],PG=50;
 const DISP={asin:'ASIN',scannableId:'Scannable ID',outermostScannableId:'Outer Container',locationType:'Location Type',owner:'Owner',fud:'FUD Units',maxAge:'Max Age',nbd:'NBD'};
-const LOCC={DROP:'#4aa3df',PACK:'#2fbf9b',WORK:'#a78bfa',PROBLEM:'#ff9900',RECYCLE:'#ef4444',TRASH:'#ef4444',RESERVE:'#06b6d4',CONVEYOR:'#f472b6'};
+const LOCC={DROP:'#1e90ff',PACK:'#00c389',WORK:'#8a5cf6',PROBLEM:'#ff9900',RECYCLE:'#f01f1f',TRASH:'#f01f1f',RESERVE:'#00b8d9',CONVEYOR:'#ff3d9a'};
 let all=[],fil=[],hdrs=[],scol='',sdir=1,pg=1,locF='ALL',stF='ACTIVE',fc='CAI6',stowed=new Set();
 
 /* theme */
@@ -246,7 +246,7 @@ function nbdCell(v,tr,st){
   if(!v)return'<span class="nul">—</span>';
   const t=new Date(v).getTime(),d=(t-Date.now())/36e5,h=Math.abs(t/36e5*137.5)%360|0;
   const f=new Date(v).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-  const base=`<span class="dot" style="background:hsl(${h},65%,55%)"></span>${f}`;
+  const base=`<span class="dot" style="background:hsl(${h},85%,50%)"></span>${f}`;
   if(st)return base;
   if(d<0){tr.classList.add('m');return base+'<span class="tag m">Missed</span>';}
   if(d<=4){tr.classList.add('c');return base+`<span class="tag c">${d.toFixed(1)}h left</span>`;}
