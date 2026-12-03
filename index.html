@@ -77,7 +77,7 @@ td{font-variant-numeric:tabular-nums;}
 tbody tr:hover td{background:var(--hov);}
 tr.m td:first-child{box-shadow:inset 3px 0 0 var(--err);}
 tr.c td:first-child{box-shadow:inset 3px 0 0 var(--warn);}
-tr.s td:not(:first-child){opacity:.45;text-decoration:line-through;}
+tr.s td:not(.ck0):not(.sc){opacity:.45;text-decoration:line-through;}
 a{color:var(--link);text-decoration:none;}a:hover{text-decoration:underline;}
 .nul{color:var(--mut);}
 .loc{display:inline-flex;align-items:center;gap:6px;}
@@ -93,6 +93,14 @@ a{color:var(--link);text-decoration:none;}a:hover{text-decoration:underline;}
 .pg:hover:not([disabled]){border-color:var(--link);color:var(--link);}
 .pg[disabled]{opacity:.35;cursor:default;}.pg.cur{background:#ff9900;border-color:#ff9900;color:#0f1111;font-weight:700;}
 .pi{margin:0 8px;color:var(--mut);font-size:12px;}
+.ck{width:15px;height:15px;accent-color:var(--link);cursor:pointer;vertical-align:middle;}
+th.ns.ck0,td.ck0{width:36px;padding:0 0 0 12px;}
+tr.sel td{background:var(--sel);}
+td.ck0{cursor:pointer;user-select:none;}
+body.dragging{user-select:none;cursor:ns-resize;}
+.bulk{display:flex;align-items:center;gap:6px;height:32px;padding:0 4px 0 12px;border:1px solid var(--link);background:var(--sel);border-radius:6px;font-weight:600;color:var(--link);white-space:nowrap;}
+.bulk .ctl{height:24px;padding:0 10px;font-size:12px;}
+.bulk .ctl.go{background:var(--ok);border-color:var(--ok);color:#fff;}
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(4,1fr);}.meta{display:none;}.hdr{justify-content:space-between;}}
 @media(max-width:640px){.kpis{grid-template-columns:repeat(2,1fr);}.srch{width:100%;}.lbl{display:none;}}
 </style>
@@ -126,6 +134,7 @@ a{color:var(--link);text-decoration:none;}a:hover{text-decoration:underline;}
     <div class="srch"><span data-ic="search"></span><input id="q" placeholder="Search all columns..."></div>
     <div class="seg" id="seg"></div>
     <label class="ctl"><span class="lbl">Location</span><select id="locSel"></select></label>
+    <div class="bulk hide" id="bulk"><span id="bn"></span><button class="ctl go" id="bStow"></button><button class="ctl" id="bUndo"></button><button class="ctl" id="bClr">Clear</button></div>
     <span class="cnt" id="cnt"></span>
   </section>
   <main class="card">
@@ -146,6 +155,7 @@ const $=id=>document.getElementById(id),M=new WeakMap();
 const SKIP=['orderId','nyp','outermostContainerId'],PG=50;
 const DISP={asin:'ASIN',scannableId:'Scannable ID',outermostScannableId:'Outer Container',locationType:'Location Type',owner:'Owner',fud:'FUD Units',maxAge:'Max Age',nbd:'NBD'};
 const LOCC={DROP:'#1e90ff',PACK:'#00c389',WORK:'#8a5cf6',PROBLEM:'#ff9900',RECYCLE:'#f01f1f',TRASH:'#f01f1f',RESERVE:'#00b8d9',CONVEYOR:'#ff3d9a'};
+const picked=new Set();
 let all=[],fil=[],hdrs=[],scol='',sdir=1,pg=1,locF='ALL',stF='ACTIVE',fc='CAI6',stowed=new Set();
 
 /* theme */
@@ -179,7 +189,7 @@ function go(file){
   }});
 }
 function show(rows,meta){
-  prep(rows);all=rows;hdrs=meta.hdrs;fc=meta.fc;locF='ALL';stF='ACTIVE';scol='';sdir=1;pg=1;shown=0;$('q').value='';
+  prep(rows);all=rows;hdrs=meta.hdrs;fc=meta.fc;locF='ALL';stF='ACTIVE';scol='';sdir=1;pg=1;shown=0;picked.clear();$('q').value='';
   $('fcTag').textContent=fc;$('fcrSelect').querySelector('[value=corp_eu]').textContent=`EU Corp (${fc})`;
   $('fName').textContent=meta.name;
   $('fTime').textContent='Loaded '+new Date(meta.loadedAt).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -196,7 +206,7 @@ async function restore(){
 async function hardReset(){
   if(!confirm('Reset everything?\nThis clears the saved data and all stowed marks.'))return;
   try{await kv('del','data');await kv('del','stowed');}catch(e){}
-  stowed=new Set();all=[];fil=[];$('fi').value='';$('app').classList.add('hide');$('upload').classList.remove('hide');
+  stowed=new Set();picked.clear();all=[];fil=[];$('fi').value='';$('app').classList.add('hide');$('upload').classList.remove('hide');
 }
 
 /* KPI + status */
@@ -224,7 +234,7 @@ function buildSeg(){
 
 /* table */
 function buildHead(){
-  $('th').innerHTML='<tr><th class="ns">Stow</th>'+hdrs.map(h=>`<th data-c="${h}">${DISP[h]||h} <span class="si" style="opacity:.5"></span></th>`).join('')+'</tr>';
+  $('th').innerHTML='<tr><th class="ns ck0"><input type="checkbox" class="ck" id="ckAll" title="Select all rows in this view. In the rows below: click, or press and drag to select many; Shift+click selects a range"></th><th class="ns">Stow</th>'+hdrs.map(h=>`<th data-c="${h}">${DISP[h]||h} <span class="si" style="opacity:.5"></span></th>`).join('')+'</tr>';
   $('th').querySelectorAll('th[data-c]').forEach(t=>t.onclick=()=>{const c=t.dataset.c;if(scol===c)sdir*=-1;else{scol=c;sdir=1;}filt();});
 }
 function filt(keep){
@@ -238,6 +248,7 @@ function filt(keep){
   });
   if(scol)fil.sort((a,b)=>{const x=a[scol],y=b[scol];if(x==null)return 1;if(y==null)return -1;return x>y?sdir:x<y?-sdir:0;});
   $('th').querySelectorAll('th[data-c]').forEach(t=>t.querySelector('.si').textContent=t.dataset.c===scol?(sdir===1?'▲':'▼'):'');
+  const ks=new Set(fil.map(r=>M.get(r).k));[...picked].forEach(k=>{if(!ks.has(k))picked.delete(k);});
   $('cnt').textContent=`${fil.length.toLocaleString()} records`;
   drawTable(keep);
 }
@@ -255,13 +266,14 @@ function nbdCell(v,tr,st){
 const CH=300,SC=()=>document.querySelector('.scroll');let shown=0;
 function drawTable(keep){
   const sc=SC(),top=keep?sc.scrollTop:0,n=keep?Math.max(shown,CH):CH;
-  $('tb').innerHTML='';shown=0;more(n);sc.scrollTop=top;
+  $('tb').innerHTML='';shown=0;more(n);sc.scrollTop=top;syncSel();
 }
 function more(n=CH){
   const reg=localStorage.getItem('fcr_region')||'corp_eu',base=fcrBase(reg),e=Math.min(shown+n,fil.length),f=document.createDocumentFragment();
   for(let i=shown;i<e;i++){
     const r=fil[i],tr=document.createElement('tr'),st=isSt(r);if(st)tr.className='s';
-    let h=`<td><button class="stow${st?' on':''}" data-i="${i}">${ic(st?IC.undo:IC.check)}${st?'Undo':'Stow'}</button></td>`;
+    const on=picked.has(M.get(r).k);if(on)tr.classList.add('sel');
+    let h=`<td class="ck0"><input type="checkbox" class="ck" data-i="${i}"${on?' checked':''}></td><td class="sc"><button class="stow${st?' on':''}" data-i="${i}">${ic(st?IC.undo:IC.check)}${st?'Undo':'Stow'}</button></td>`;
     hdrs.forEach(c=>{const v=r[c];let x;
       if(c==='locationType')x=locCell(v);else if(c==='nbd')x=nbdCell(v,tr,st);
       else if(v==null||v==='')x='<span class="nul">—</span>';
@@ -280,8 +292,59 @@ function fcrBase(reg){
   if(reg==='fe')return'https://fcresearch-fe.amazon.com/results?query=';
   if(reg==='custom')return localStorage.getItem('fcr_custom_url')||'';return'';
 }
+/* bulk select */
+let lastCk=-1;
+function syncSel(){
+  [...$('tb').rows].forEach(tr=>{const c=tr.querySelector('.ck');if(!c)return;const on=picked.has(M.get(fil[+c.dataset.i]).k);c.checked=on;tr.classList.toggle('sel',on);});
+  const n=picked.size,ca=$('ckAll');
+  if(ca){ca.checked=n>0&&n===fil.length;ca.indeterminate=n>0&&n<fil.length;}
+  $('bulk').classList.toggle('hide',!n);
+  let ns=0,nu=0;if(n)fil.forEach(r=>{if(picked.has(M.get(r).k))isSt(r)?nu++:ns++;});
+  $('bn').textContent=`${n.toLocaleString()} selected`;
+  $('bStow').textContent=`Stow (${ns})`;$('bStow').classList.toggle('hide',!ns);
+  $('bUndo').textContent=`Undo (${nu})`;$('bUndo').classList.toggle('hide',!nu);
+}
+function bulk(stow){
+  fil.forEach(r=>{const k=M.get(r).k;if(picked.has(k)){if(stow)stowed.add(k);else stowed.delete(k);}});
+  picked.clear();kv('set','stowed',[...stowed]).catch(()=>{});refresh();
+}
 /* events */
-$('tb').addEventListener('click',e=>{const b=e.target.closest('.stow');if(b)toggleStow(fil[+b.dataset.i]);});
+$('tb').addEventListener('click',e=>{
+  const b=e.target.closest('.stow');if(b){toggleStow(fil[+b.dataset.i]);return;}
+  if(e.target.closest('.ck0'))e.preventDefault();
+});
+/* drag to select rows (start on the checkbox column; Shift+click selects a range) */
+let drag=null,mx=0,my=0;
+const rowIdx=tr=>{const c=tr&&tr.querySelector('.ck[data-i]');return c?+c.dataset.i:-1;};
+function applyDrag(){
+  const a=Math.min(drag.from,drag.to),z=Math.max(drag.from,drag.to);
+  picked.clear();drag.base.forEach(k=>picked.add(k));
+  for(let j=a;j<=z;j++){const k=M.get(fil[j]).k;if(drag.mode)picked.add(k);else picked.delete(k);}
+  syncSel();
+}
+function dragTick(){
+  if(!drag)return;
+  const sc=SC(),r=sc.getBoundingClientRect();
+  if(my<r.top+50)sc.scrollTop-=Math.min(30,(r.top+50-my)/2);
+  else if(my>r.bottom-50)sc.scrollTop+=Math.min(30,(my-(r.bottom-50))/2);
+  const el=document.elementFromPoint(Math.min(Math.max(mx,r.left+5),r.right-5),Math.min(Math.max(my,r.top+40),r.bottom-5));
+  const i=rowIdx(el&&el.closest('tr'));
+  if(i>=0&&i!==drag.to){drag.to=i;applyDrag();}
+  requestAnimationFrame(dragTick);
+}
+$('tb').addEventListener('mousedown',e=>{
+  const td=e.target.closest('td.ck0');if(!td||e.button!==0)return;
+  e.preventDefault();
+  const i=rowIdx(td.parentNode);if(i<0)return;
+  drag={from:e.shiftKey&&lastCk>=0?Math.min(lastCk,fil.length-1):i,to:i,mode:!picked.has(M.get(fil[i]).k),base:new Set(picked)};
+  document.body.classList.add('dragging');mx=e.clientX;my=e.clientY;
+  applyDrag();requestAnimationFrame(dragTick);
+});
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+document.addEventListener('mouseup',()=>{if(!drag)return;lastCk=drag.to;drag=null;document.body.classList.remove('dragging');});
+$('th').addEventListener('change',e=>{if(e.target.id!=='ckAll')return;if(e.target.checked)fil.forEach(r=>picked.add(M.get(r).k));else picked.clear();syncSel();});
+$('bStow').onclick=()=>bulk(true);$('bUndo').onclick=()=>bulk(false);$('bClr').onclick=()=>{picked.clear();syncSel();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&picked.size){picked.clear();syncSel();}});
 SC().addEventListener('scroll',()=>{const sc=SC();if(shown<fil.length&&sc.scrollTop+sc.clientHeight>sc.scrollHeight-400)more();});
 $('locSel').onchange=e=>{locF=e.target.value;pg=1;filt();};
 let sT;$('q').addEventListener('input',()=>{clearTimeout(sT);sT=setTimeout(()=>{pg=1;filt();},150);});
